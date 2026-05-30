@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A media-platfrom-automation application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/media-platfrom-automation.exe %u
+Terminal=false
+Type=Application
+Icon=media-platfrom-automation.exe
+Categories=Utility;
+StartupWMClass=media-platfrom-automation.exe
+
+ 
