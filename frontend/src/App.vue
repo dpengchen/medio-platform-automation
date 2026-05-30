@@ -3,7 +3,7 @@ import { Icon } from '@iconify/vue'
 import { ref, computed } from 'vue'
 import { useDark, useToggle } from '@vueuse/core'
 import { House, Operation, Setting, VideoPlay, Sunny, MoonNight } from '@element-plus/icons-vue'
-import { ElButton, ElAside, ElMain, ElContainer, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
+import { ElButton,  ElMain, ElContainer, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
 
 //控制主题
 const isDark = useDark({
@@ -22,8 +22,8 @@ const changeCollapse = () => {
 
 <template>
   <el-container class="w-screen h-screen el-bg-color">
-    <el-menu class="h-full relative el-menu-vertical" :collapse="isCollapse">
-      <el-menu-item index="1">
+    <el-menu class="h-full relative el-menu-vertical" :collapse="isCollapse" router>
+      <el-menu-item index="/">
         <el-icon>
           <House />
         </el-icon>
@@ -31,33 +31,33 @@ const changeCollapse = () => {
           主页
         </template>
       </el-menu-item>
-      <el-sub-menu index="2">
+      <el-sub-menu index="spider">
         <template #title>
           <el-icon>
             <VideoPlay />
           </el-icon>
           <span>视频平台</span>
         </template>
-        <el-menu-item index="2-1">
+        <el-menu-item index="/spider/douyin">
           <template #title>抖音</template>
           <el-icon>
             <Icon icon="line-md:tiktok" />
           </el-icon>
         </el-menu-item>
-        <el-menu-item index="2-1">
+        <el-menu-item index="/spider/xiaohongshu">
           <template #title>小红书</template>
           <el-icon>
             <Icon icon="arcticons:xhs" />
           </el-icon>
         </el-menu-item>
-        <el-menu-item index="2-1">
+        <el-menu-item index="/spider/kuaishou">
           <template #title>快手</template>
           <el-icon>
             <Icon icon="simple-icons:kuaishou" />
           </el-icon>
         </el-menu-item>
       </el-sub-menu>
-      <el-menu-item index="3">
+      <el-menu-item index="/settings">
         <el-icon>
           <Setting />
         </el-icon>
@@ -83,9 +83,7 @@ const changeCollapse = () => {
       </div>
     </el-menu>
     <el-main class="el-bg-color h-full w-full">
-      <div class="bg-black w-full h-full">
-
-      </div>
+      <RouterView />
     </el-main>
   </el-container>
 </template>
