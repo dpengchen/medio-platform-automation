@@ -4,7 +4,10 @@ import (
 	"embed"
 	_ "embed"
 	"log"
+	"media-platfrom-automation/global"
+	"media-platfrom-automation/services"
 
+	"github.com/playwright-community/playwright-go"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -28,16 +31,26 @@ func init() {
 // logs any error that might occur.
 func main() {
 
+	err := playwright.Install()
+	if err != nil {
+		log.Panicf("依赖安装失败 playwright install failed: %v", err)
+	}
+
 	// Create a new Wails application by providing the necessary options.
 	// Variables 'Name' and 'Description' are for application metadata.
 	// 'Assets' configures the asset server with the 'FS' variable pointing to the frontend files.
 	// 'Bind' is a list of Go struct instances. The frontend has access to the methods of these instances.
 	// 'Mac' options tailor the application when running an macOS.
+
+	settingsService := services.SettingsService{}
+	global.Config = settingsService.GetSettings()
+	_ = global.ConnectionDB()
 	app := application.New(application.Options{
 		Name:        "media-platfrom-automation",
 		Description: "A demo of using raw HTML & CSS",
 		Services: []application.Service{
-			application.NewService(&GreetService{}),
+			application.NewService(&services.HomeService{}),
+			application.NewService(&settingsService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -46,6 +59,8 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
+
+	app.RegisterService(application.NewService(&services.TikTokService{App: app}))
 
 	// Create a new window with the necessary options.
 	// 'Title' is the title of the window.
@@ -59,18 +74,15 @@ func main() {
 			Backdrop:                application.MacBackdropTranslucent,
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
-		Width: 800,
+		Width:  900,
 		Height: 600,
 		//固定窗口大小
-		DisableResize: true,
-		MaxWidth: 800,
-		MaxHeight: 600,
 		BackgroundColour: application.NewRGB(27, 38, 54),
 		URL:              "/",
 	})
 
 	// Run the application. This blocks until the application has been exited.
-	err := app.Run()
+	err = app.Run()
 
 	// If an error occurred while running the application, log it and exit.
 	if err != nil {

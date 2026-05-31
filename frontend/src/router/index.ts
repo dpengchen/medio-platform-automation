@@ -15,22 +15,31 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/spider/douyin',
     name: 'Douyin',
-    component: Douyin
+    component: Douyin,
+    meta:{
+      keepAlive: true
+    }
   },
   {
     path: '/spider/xiaohongshu',
     name: 'Xiaohongshu',
-    component: Xiaohongshu
+    component: Xiaohongshu,
+    meta:{
+      keepAlive: true
+    }
   },
   {
     path: '/spider/kuaishou',
     name: 'Kuaishou',
-    component: Kuaishou
+    component: Kuaishou,
+    meta:{
+      keepAlive: true
+    }
   },
   {
     path: '/settings',
     name: 'Settings',
-    component: Settings
+    component: Settings,
   }
 ]
 
