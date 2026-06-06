@@ -2,7 +2,11 @@ package global
 
 import (
 	"fmt"
+	"log"
 
+	"github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
+	"github.com/playwright-community/playwright-go"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
@@ -17,9 +21,26 @@ type DatabaseConfig struct {
 	Password       string `json:"password"`
 	ConnectionType string `json:"connectionType"`
 	EndPointUrl    string `json:"endPointUrl"`
+	AiUrl          string `json:"aiUrl"`
+	AiKey          string `json:"aiKey"`
+	Model          string `json:"model"`
 }
 
 var Config DatabaseConfig
+
+var OpenAiClient openai.Client
+
+var Browser *playwright.Browser = nil
+
+func InitOpenAiClient() {
+	if Config.AiKey == "" || Config.AiUrl == "" {
+		return
+	}
+	OpenAiClient = openai.NewClient(
+		option.WithBaseURL(Config.AiUrl),
+		option.WithAPIKey(Config.AiKey),
+	)
+}
 
 func ConnectionDB() error {
 	db, err := gorm.Open(mysql.Open(
@@ -41,4 +62,21 @@ func ConnectionDB() error {
 
 	_ = db.AutoMigrate(&VideoData{}, &Tag{})
 	return nil
+}
+
+func ConnectionBrowser() {
+
+	run, err := playwright.Run()
+	if err != nil {
+		log.Println(err.Error())
+		return
+	}
+
+	browser, err := run.Chromium.ConnectOverCDP(Config.EndPointUrl)
+	if err != nil {
+		log.Println(err.Error())
+		return
+	}
+
+	Browser = &browser
 }

@@ -45,6 +45,8 @@ func main() {
 	settingsService := services.SettingsService{}
 	global.Config = settingsService.GetSettings()
 	_ = global.ConnectionDB()
+	global.ConnectionBrowser()
+	global.InitOpenAiClient()
 	app := application.New(application.Options{
 		Name:        "media-platfrom-automation",
 		Description: "A demo of using raw HTML & CSS",

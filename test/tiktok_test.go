@@ -18,6 +18,11 @@ func TestTikTokBatchCommentReply(t *testing.T) {
 
 }
 
+func TestMarshal(t *testing.T) {
+	var strArr = []string{"骄傲的哈里发", "阿道夫了哈地方", "half给打坏了"}
+	log.Printf("内容是：%v", strArr)
+}
+
 func TikTokBatchCommentReply(keyword string, spiderCount int) services.Result {
 
 	run, err := playwright.Run()

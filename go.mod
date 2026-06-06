@@ -3,6 +3,7 @@ module media-platfrom-automation
 go 1.25.0
 
 require (
+	github.com/openai/openai-go/v3 v3.39.0
 	github.com/playwright-community/playwright-go v0.5700.1
 	github.com/wailsapp/wails/v3 v3.0.0-alpha.96
 	gorm.io/driver/mysql v1.6.0
@@ -49,6 +50,10 @@ require (
 	github.com/samber/lo v1.52.0 // indirect
 	github.com/sergi/go-diff v1.4.0 // indirect
 	github.com/skeema/knownhosts v1.3.2 // indirect
+	github.com/tidwall/gjson v1.19.0 // indirect
+	github.com/tidwall/match v1.2.0 // indirect
+	github.com/tidwall/pretty v1.2.1 // indirect
+	github.com/tidwall/sjson v1.2.5 // indirect
 	github.com/wailsapp/wails/webview2 v1.0.24 // indirect
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	go.mongodb.org/mongo-driver v1.17.9 // indirect

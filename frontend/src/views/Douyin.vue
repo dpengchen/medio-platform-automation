@@ -35,9 +35,8 @@ const form = reactive<SearchForm>({
   sortBy: 0,
   keywords: '',
   spiderNumber: 100,
-  commentStartTime: '',
+  commentStartTime: 0,
   replyPrompt: '',
-  aiReply: false,
 })
 const formRef = ref<FormInstance | null>(null)
 const formRules = reactive<FormRules<SearchForm>>({
@@ -63,7 +62,7 @@ const executionTask = async (formEl: FormInstance | null) => {
   if (valid) {
     visible.executionLoading = true
     try {
-      const value = await TikTokService.SearchKeywordGetCustomer(form)
+      const value = await TikTokService.TikTokBatchCommentReply(form)
       if (value.code == 200) {
         ElMessage.success(value.data)
       } else {
@@ -127,12 +126,6 @@ onMounted(() => {
         <!--    填写表单时显示    -->
         <div v-show="visible.panelVisible">
           <div v-show="!visible.executionLoading">
-            <el-row>
-              <el-form-item label="AI回复" prop="aiReply">
-                <el-switch v-model="form.aiReply"></el-switch>
-              </el-form-item>
-            </el-row>
-
             <el-row >
               <el-col  :sm="12" :md="8">
                 <el-form-item label="搜索关键词" prop="keywords">
@@ -170,13 +163,13 @@ onMounted(() => {
               <el-col :sm="12" :md="8">
                 <el-form-item label="评论发布时间" prop="commentStartTime">
                   <el-select v-model="form.commentStartTime" placeholder="评论发布的最早时间到目前时间">
-                    <el-option value="一周内"/>
-                    <el-option value="半月内"/>
-                    <el-option value="一月内"/>
-                    <el-option value="两月内"/>
-                    <el-option value="三月内"/>
-                    <el-option value="半年内"/>
-                    <el-option value="一年内"/>
+                    <el-option :value="7" label="一周内"/>
+                    <el-option :value="15" label="半月内"/>
+                    <el-option :value="30" label="一月内"/>
+                    <el-option :value="60" label="两月内"/>
+                    <el-option :value="90" label="三月内"/>
+                    <el-option :value="180" label="半年内"/>
+                    <el-option :value="365" label="一年内"/>
                   </el-select>
                 </el-form-item>
               </el-col>

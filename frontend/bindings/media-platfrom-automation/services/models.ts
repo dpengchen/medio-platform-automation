@@ -34,9 +34,8 @@ export class SearchForm {
     "keywords": string;
     "sortBy": SortType;
     "spiderNumber": number;
-    "commentStartTime": string;
+    "commentStartTime": number;
     "replyPrompt": string;
-    "aiReply": boolean;
 
     /** Creates a new SearchForm instance. */
     constructor($$source: Partial<SearchForm> = {}) {
@@ -50,13 +49,10 @@ export class SearchForm {
             this["spiderNumber"] = 0;
         }
         if (!("commentStartTime" in $$source)) {
-            this["commentStartTime"] = "";
+            this["commentStartTime"] = 0;
         }
         if (!("replyPrompt" in $$source)) {
             this["replyPrompt"] = "";
-        }
-        if (!("aiReply" in $$source)) {
-            this["aiReply"] = false;
         }
 
         Object.assign(this, $$source);

@@ -1,13 +1,16 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"math/rand"
 	"media-platfrom-automation/global"
 	"strings"
 	"time"
 
+	"github.com/openai/openai-go/v3"
 	"github.com/playwright-community/playwright-go"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -28,16 +31,279 @@ type SearchForm struct {
 	Keywords         string   `json:"keywords"`
 	SortBy           SortType `json:"sortBy"`
 	SpiderNumber     int      `json:"spiderNumber"`
-	CommentStartTime string   `json:"commentStartTime"`
+	CommentStartTime int      `json:"commentStartTime"`
 	ReplyPrompt      string   `json:"replyPrompt"`
-	AiReply          bool     `json:"aiReply"`
 }
 
-// SearchKeywordGetCustomer 搜索关键词获取客户
-func (t *TikTokService) SearchKeywordGetCustomer(form SearchForm) Result {
+func (t *TikTokService) TikTokBatchCommentReply(form SearchForm) Result {
+
+	if global.Browser == nil {
+		return t.sendLog(500, "未配置浏览器CDP！")
+	}
+
+	ctx := (*global.Browser).Contexts()[0]
+	page, err := ctx.NewPage()
+	if err != nil {
+		return t.sendLog(500, "创建新标签失败：", "创建新标签失败"+err.Error())
+	}
+
+	t.sendLog(200, "请确保连接到的浏览器已经登录tiktok")
+
+	//第一页
+	_, _ = page.Goto("https://www.douyin.com/search/" + form.Keywords)
+	time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
+
+	//加载第一页
+	_, err = page.ExpectResponse("https://www.douyin.com/aweme/v1/web/general/search/single/**", func() error {
+		time.Sleep(time.Second * 2)
+		_ = page.Locator(`//*[text()="筛选"]`).Hover()
+		time.Sleep(time.Second * 2)
+		switch form.SortBy {
+		case Normal:
+			_ = page.Locator(`//*[text()="综合排序"]`).Click()
+		case Time:
+			_ = page.Locator(`//*[text()="最新发布"]`).Click()
+		case Digg:
+			_ = page.Locator(`//*[text()="最多点赞"]`).Click()
+		}
+		return nil
+	})
+	if err != nil {
+		//如果等待获取成功了，就等待一秒等页面获取得到dom
+		time.Sleep(1 * time.Second)
+	}
+
+	start := 0
+	for {
+
+		if err != nil {
+
+			return t.sendLog(500, "加载第一页失败：", err.Error())
+		}
+
+		videoContainer := page.Locator("#waterFallScrollContainer")
+		videoList := videoContainer.Locator(">div")
+		count, err := videoList.Count()
+		if err != nil {
+			return t.sendLog(500, "获取视频数量失败：", err.Error())
+		}
+
+		//处理视频列表内容
+		t.tiktokVideoDetails(&start, &videoList, &page, &ctx, form)
+
+		//如果还需要爬取则下一页
+		if count >= form.SpiderNumber {
+			break
+		}
+	}
+
+	return R(500, "执行完成")
+}
+
+func (t *TikTokService) tiktokVideoDetails(start *int, videoListPoint *playwright.Locator, pagePoint *playwright.Page, contextPoint *playwright.BrowserContext, form SearchForm) Result {
+	page := *pagePoint
+	videoList := *videoListPoint
+
+	count, err := videoList.Count()
+	if err != nil {
+		return t.sendLog(500, "获取视频列表失败", err.Error())
+	}
+	for ; *start < count; *start++ {
+		child := videoList.Nth(*start)
+		log.Println("当前child index：", *start)
+		html, err := child.InnerHTML()
+		videoTitle, _ := child.InnerText()
+		if err != nil {
+			return t.sendLog(500, "获取innerHtml失败", err.Error())
+		}
+		if strings.Contains(html, "相关搜索") {
+			continue
+		}
+
+		err = child.Click()
+		if err != nil {
+			return t.sendLog(500, "点击视频元素失败", err.Error())
+		}
+		err = page.WaitForLoadState(playwright.PageWaitForLoadStateOptions{State: playwright.LoadStateDomcontentloaded})
+		if err != nil {
+			return t.sendLog(500, "等待页面加载失败", err.Error())
+		}
+
+		//暂停视频
+		go func() {
+			time.Sleep(time.Duration(rand.Intn(3)+5) * time.Second)
+			_ = page.Keyboard().Press("Space")
+		}()
+
+		//获取评论内容
+		response, err := page.ExpectResponse("https://www.douyin.com/aweme/v1/web/comment/list/*", func() error {
+			time.Sleep(time.Second * time.Duration(rand.Intn(2)+1))
+			return page.Keyboard().Press("x")
+		})
+		if err != nil {
+			return t.sendLog(500, "拦截评论响应失败", err.Error())
+		}
+
+		data, err := response.Body()
+		if err != nil {
+			return t.sendLog(500, "获取评论响应失败", err.Error())
+		}
+
+		//解析评论
+		var dataMap map[string]any
+		err = json.Unmarshal(data, &dataMap)
+		if err != nil {
+			return t.sendLog(500, "解析结构体失败")
+		}
+		//没有评论
+		if dataMap["comments"] == nil {
+			t.sendLog(500, "视频没有评论")
+			//点击返回
+			_ = page.Keyboard().Press("Escape")
+			continue
+		}
+
+		//处理评论
+		t.handleComments(dataMap, pagePoint, contextPoint, form, videoTitle)
+
+		//返回上个页面
+		_ = page.Keyboard().Press("Escape")
+	}
+
+	return t.sendLog(200, "操作成功")
+}
+
+func (t *TikTokService) handleComments(dataMap map[string]any, pagePoint *playwright.Page, contextPoint *playwright.BrowserContext, form SearchForm, videoTitle string) Result {
+
+	page := *pagePoint
+	context2 := *contextPoint
+
+	//对评论进行分析
+	comments := dataMap["comments"].([]any)
+
+	unixMills := time.Now().AddDate(0, 0, -form.CommentStartTime).Unix()
+	var list []any = make([]any, 0)
+	var textList []map[string]any
+	for _, val := range comments {
+		comment := val.(map[string]any)
+		//判断是否在日期内
+		createTime := int64(comment["create_time"].(float64))
+
+		//发布日期小于约定时间内跳过
+		if createTime < unixMills {
+			continue
+		}
+
+		//满足条件的放到list中
+		list = append(list, comment)
+		textList = append(textList, map[string]any{
+			"index": len(list),
+			"text":  comment["text"].(string),
+		})
+	}
+	if len(textList) == 0 {
+		return t.sendLog(200, "没有符合的评论内容")
+	}
+	textListByte, _ := json.Marshal(textList)
+
+	//AI处理判断那些评论可以进行回复
+	res, err := global.OpenAiClient.Chat.Completions.New(context.Background(), openai.ChatCompletionNewParams{
+		Model: global.Config.Model,
+		Messages: []openai.ChatCompletionMessageParamUnion{
+			openai.SystemMessage(fmt.Sprintf(`你是一个客户，你需要查看一个json数组评论，更具用户提供的标题以及数据中的内容来判断哪条信息是需要回复的以及回复的内容，%s，然后返回索引和回复内容，例如返回：[{"index":1,"replayText":"我看您还在看房，我这里还有几套很优质的房源我分享给您看看如何"}]；如果没有就返回空数组，例如：[]`, form.ReplyPrompt)),
+			openai.UserMessage(fmt.Sprintf("标题内容为：%s。以下是评论数组：%s", videoTitle, string(textListByte))),
+		},
+	})
+	if err != nil {
+		return t.sendLog(500, "ai错误：", err.Error())
+	}
+
+	aiResp := res.Choices[0].Message.Content
+	t.sendLog(200, "AI响应内容", aiResp)
+	var indexList []map[string]any
+	err = json.Unmarshal([]byte(aiResp), &indexList)
+	if err != nil {
+		return t.sendLog(500, "解析响应内容错误", err.Error())
+	}
+
+	for _, val := range indexList {
+		index := int(val["index"].(float64))
+		replayText := val["replayText"].(string)
+		comment := list[index].(map[string]any)
+		//跳过作者信息
+		if comment["label_text"] == "作者" {
+			continue
+		}
+
+		time.Sleep(time.Duration(rand.Intn(3)+1) * time.Second)
+		user := comment["user"].(map[string]any)
+
+		//点击用户昵称
+		err := page.Locator(fmt.Sprintf("//*[text()='%s']", user["nickname"])).Click()
+		//点击失败返回
+		if err != nil {
+			continue
+		}
+
+		//进入了新的标签页
+		time.Sleep(time.Duration(rand.Intn(3)+2) * time.Second)
+		pages := context2.Pages()
+		var newPage playwright.Page
+		for _, p := range pages {
+			title, _ := p.Title()
+			if strings.Contains(title, user["nickname"].(string)) {
+				newPage = p
+				continue
+			}
+			log.Println(title)
+		}
+		if newPage == nil {
+			continue
+		}
+
+		title, _ := newPage.Title()
+		t.sendLog(200, "=========================\n当前页面标签：", title)
+
+		_ = newPage.WaitForLoadState(playwright.PageWaitForLoadStateOptions{
+			State: playwright.LoadStateLoad,
+		})
+
+		_, err = newPage.Evaluate("document.querySelectorAll('.semi-button')[2].click()")
+		if err != nil {
+			_ = newPage.Close()
+			log.Println("点击私信失败", err.Error())
+			continue
+		}
+		time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
+		sendInput := newPage.Locator("//div[@*='发送消息']")
+
+		//TODO 先固定发送打招呼内容
+		//不进行AI回复
+		err = sendInput.Fill(replayText)
+		time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
+		if err != nil {
+			log.Println("发送私信失败", err.Error())
+			_ = newPage.Close()
+			continue
+		}
+		err = sendInput.Press("Enter")
+		time.Sleep(time.Second * time.Duration(rand.Intn(2)+1))
+		if err != nil {
+			log.Println("发送enter失败", err.Error())
+			_ = newPage.Close()
+			continue
+		}
+		_ = newPage.Close()
+	}
+
+	return R(200, "处理完成")
+}
+
+// SearchKeywordGetCustomerOld 搜索关键词获取客户
+func (t *TikTokService) SearchKeywordGetCustomerOld(form SearchForm) Result {
 	pw, err := playwright.Run()
 	if err != nil {
-		t.sendLog("运行playwright失败", err)
+		t.sendLog(500, "运行playwright失败", err.Error())
 		return R(500, err.Error())
 	}
 
@@ -48,7 +314,7 @@ func (t *TikTokService) SearchKeywordGetCustomer(form SearchForm) Result {
 
 	browser, err := pw.Chromium.ConnectOverCDP(global.Config.EndPointUrl)
 	if err != nil {
-		t.sendLog("运行playwright Chromium 失败", err)
+		t.sendLog(500, "运行playwright Chromium 失败", err.Error())
 		return R(500, err.Error())
 	}
 	defer browser.Close()
@@ -56,7 +322,7 @@ func (t *TikTokService) SearchKeywordGetCustomer(form SearchForm) Result {
 	context := browser.Contexts()[0]
 	page, err := context.NewPage()
 	if err != nil {
-		t.sendLog("打开新标签页失败", err)
+		t.sendLog(500, "打开新标签页失败", err.Error())
 		return R(500, err.Error())
 	}
 	defer page.Close()
@@ -66,7 +332,7 @@ func (t *TikTokService) SearchKeywordGetCustomer(form SearchForm) Result {
 		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	})
 	if err != nil {
-		t.sendLog("访问URL失败", err)
+		t.sendLog(500, "访问URL失败", err.Error())
 		return R(500, err.Error())
 	}
 
@@ -98,7 +364,7 @@ func (t *TikTokService) SearchKeywordGetCustomer(form SearchForm) Result {
 		return nil
 	})
 	if err != nil {
-		t.sendLog("截取响应内容失败：", err)
+		t.sendLog(500, "截取响应内容失败：", err.Error())
 		return R(500, err.Error())
 	}
 	body, err := response.Body()
@@ -117,7 +383,7 @@ func (t *TikTokService) SearchKeywordGetCustomer(form SearchForm) Result {
 			return nil
 		})
 		if err != nil {
-			t.sendLog("截取响应内容失败：", err)
+			t.sendLog(500, "截取响应内容失败：", err.Error())
 			return R(500, err.Error())
 		}
 		body, err = response.Body()
@@ -193,12 +459,8 @@ func (t *TikTokService) GetVideoRecords() []global.VideoData {
 }
 
 // 发送日志
-func (t *TikTokService) sendLog(msg string, err ...error) {
-	errMsg := "\t"
-	if len(err) > 0 {
-		for _, e := range err {
-			errMsg += e.Error() + "\t"
-		}
-	}
-	EventSendLog(t.App, "tiktok-log", msg+errMsg)
+func (t *TikTokService) sendLog(state int, infos ...string) Result {
+	EventSendLog(t.App, "tiktok-log", strings.Join(infos, " "))
+	log.Println(strings.Join(infos, " "))
+	return R(state, strings.Join(infos, " "))
 }

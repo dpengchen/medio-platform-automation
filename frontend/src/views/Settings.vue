@@ -33,7 +33,10 @@ const form = ref<DatabaseConfig>({
   database: '',
   username: '',
   password: '',
-  connectionType: 'mysql'
+  connectionType: 'mysql',
+  aiUrl: 'https://api.deepseek.com',
+  aiKey: '',
+  model: 'deepseek-v4-flash'
 })
 
 const formRef = ref()
@@ -106,7 +109,7 @@ const handleTestConnection = async () => {
   })
 }
 
-const copyCommand =async()=>{
+const copyCommand = async () => {
   await navigator.clipboard.writeText(`chrome.exe --remote-debugging-port=9222 --user-data-dir="目录"`)
 }
 
@@ -166,8 +169,19 @@ onMounted(() => {
         <ElFormItem label="endPointUrl" prop="endPointUrl">
           <ElInput v-model="form.endPointUrl" placeholder="代理浏览器地址"/>
         </ElFormItem>
-        <ElText @click="copyCommand">chrome.exe --remote-debugging-port=9222 --user-data-dir="目录"</ElText>
 
+        <ElFormItem label="AiUrl" prop="aiUrl">
+          <ElInput v-model="form.aiUrl" placeholder="请输入url" :disabled="isLoading"/>
+        </ElFormItem>
+        <ElFormItem label="Key" prop="aiKey">
+          <ElInput v-model="form.aiKey" type="password" placeholder="请输入密钥" :disabled="isLoading"/>
+        </ElFormItem>
+        <ElFormItem label="模型" prop="model">
+          <ElInput v-model="form.model" :disabled="isLoading"/>
+        </ElFormItem>
+
+
+        <ElText @click="copyCommand">chrome.exe --remote-debugging-port=9222 --user-data-dir="目录"</ElText>
         <ElDivider/>
 
         <div class="button-group">

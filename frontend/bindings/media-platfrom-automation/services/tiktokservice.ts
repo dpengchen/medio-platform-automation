@@ -30,10 +30,16 @@ export function SearchBigVGetCustomer(form: $models.SearchForm): $CancellablePro
 }
 
 /**
- * SearchKeywordGetCustomer 搜索关键词获取客户
+ * SearchKeywordGetCustomerOld 搜索关键词获取客户
  */
-export function SearchKeywordGetCustomer(form: $models.SearchForm): $CancellablePromise<$models.Result> {
-    return $Call.ByID(4280042532, form).then(($result: any) => {
+export function SearchKeywordGetCustomerOld(form: $models.SearchForm): $CancellablePromise<$models.Result> {
+    return $Call.ByID(2255543801, form).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+export function TikTokBatchCommentReply(form: $models.SearchForm): $CancellablePromise<$models.Result> {
+    return $Call.ByID(3231810154, form).then(($result: any) => {
         return $$createType2($result);
     });
 }

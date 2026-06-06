@@ -1,1 +1,12 @@
-{"host":"rocc.uno","port":"3306","database":"media-platfrom-automation","username":"media-platfrom-automation","password":"Rf2RAftSyr4shmaM","connectionType":"mysql","endPointUrl":"ws://localhost:9222/devtools/browser/ae5bf955-3daf-4805-a0ad-3b416fe2259f"}
+{
+  "host": "rocc.uno",
+  "port": "3306",
+  "database": "media-platfrom-automation",
+  "username": "media-platfrom-automation",
+  "password": "Rf2RAftSyr4shmaM",
+  "connectionType": "mysql",
+  "endPointUrl": "ws://localhost:9222/devtools/browser/4ea75485-0aee-48d4-8f75-cf76f1dd29a0",
+  "aiUrl": "https://api.deepseek.com",
+  "aiKey": "sk-8c46c18c8b094de48df39f89dcfd5204",
+  "model": "deepseek-v4-flash"
+}

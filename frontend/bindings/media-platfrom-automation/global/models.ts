@@ -13,6 +13,9 @@ export class DatabaseConfig {
     "password": string;
     "connectionType": string;
     "endPointUrl": string;
+    "aiUrl": string;
+    "aiKey": string;
+    "model": string;
 
     /** Creates a new DatabaseConfig instance. */
     constructor($$source: Partial<DatabaseConfig> = {}) {
@@ -36,6 +39,15 @@ export class DatabaseConfig {
         }
         if (!("endPointUrl" in $$source)) {
             this["endPointUrl"] = "";
+        }
+        if (!("aiUrl" in $$source)) {
+            this["aiUrl"] = "";
+        }
+        if (!("aiKey" in $$source)) {
+            this["aiKey"] = "";
+        }
+        if (!("model" in $$source)) {
+            this["model"] = "";
         }
 
         Object.assign(this, $$source);
