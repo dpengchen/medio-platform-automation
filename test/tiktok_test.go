@@ -3,150 +3,228 @@ package test
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
-	"os"
-	"reflect"
+	"math/rand"
+	"media-platfrom-automation/services"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/playwright-community/playwright-go"
 )
 
-type Temp struct {
-}
-
-var t Temp
-
-func (t *Temp) sendLog(msg string, err ...error) {
-	fmt.Println(msg, err)
-}
-func R(code int, msg string) string {
-	return ""
-}
-func TestTiktokSearchKeyword(test *testing.T) {
-	SearchKeywordGetCustomer()
-}
-
-func TestUnMarshalData(t *testing.T) {
-	file, err := os.Open("./searchData.json")
-	if err != nil {
-		t.Error()
-	}
-
-	defer file.Close()
-
-	all, err := io.ReadAll(file)
-	if err != nil {
-		t.Error()
-	}
-
-	var data map[string]any
-
-	err = json.Unmarshal(all, &data)
-
-	if err != nil {
-		t.Error()
-	}
-	list := data["data"].([]any)
-	log.Println(reflect.TypeOf(list[0]).String())
+func TestTikTokBatchCommentReply(t *testing.T) {
+	TikTokBatchCommentReply("景怡苑", 2)
 
 }
 
-// SearchKeywordGetCustomer 搜索关键词获取客户
-func SearchKeywordGetCustomer() string {
-	pw, err := playwright.Run()
+func TikTokBatchCommentReply(keyword string, spiderCount int) services.Result {
+
+	run, err := playwright.Run()
 	if err != nil {
-		t.sendLog("运行playwright失败", err)
-		return R(500, err.Error())
+		return sendLog(500, "启动playwright失败", "启动playwright浏览器失败"+err.Error())
 	}
 
-	browser, err := pw.Chromium.ConnectOverCDP("ws://localhost:9222/devtools/browser/4c1b0598-21cb-420c-9eb5-d8c04c389cd9")
+	browser, err := run.Chromium.ConnectOverCDP("ws://localhost:9222/devtools/browser/6f8537de-1f5f-4ed5-967c-c67d5648c037")
 	if err != nil {
-		t.sendLog("运行playwright Chromium 失败", err)
-		return R(500, err.Error())
+		return sendLog(500, "playwright浏览器连接失败：", "playwright浏览器连接失败"+err.Error())
 	}
-	defer browser.Close()
 
-	contexts := browser.Contexts()
-
-	context := contexts[0]
+	context := browser.Contexts()[0]
 	page, err := context.NewPage()
 	if err != nil {
-		t.sendLog("打开新标签页失败", err)
-		return R(500, err.Error())
+		return sendLog(500, "创建新标签失败：", "创建新标签失败"+err.Error())
 	}
-	defer page.Close()
 
-	//进入抖音页面
-	_, err = page.Goto("https://www.douyin.com/jingxuan", playwright.PageGotoOptions{
-		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
+	sendLog(200, "请确保连接到的浏览器已经登录tiktok")
+
+	//加载第一页
+	_, err = page.ExpectResponse("https://www.douyin.com/aweme/v1/web/general/search/single/**", func() error {
+		//第一页
+		_, _ = page.Goto("https://www.douyin.com/search/" + keyword)
+		time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
+		return nil
 	})
 	if err != nil {
-		t.sendLog("访问URL失败", err)
-		return R(500, err.Error())
+		//如果等待获取成功了，就等待一秒等页面获取得到dom
+		time.Sleep(1 * time.Second)
 	}
 
-	_, _ = page.Content()
+	start := 0
+	for {
 
-	//判断存不存在 登录按钮
-	loginBtn := page.Locator(`//p[text()='登录']`)
-	if isVisible, _ := loginBtn.IsVisible(); isVisible {
-		t.sendLog("获取到登录按钮，正在尝试登录")
-		time.Sleep(time.Second * 3)
-		//保存二维码图片
-		qrcode := page.Locator("//img[@*='二维码']")
-		_ = qrcode.WaitFor(playwright.LocatorWaitForOptions{
-			State:   playwright.WaitForSelectorStateVisible,
-			Timeout: playwright.Float(10000),
-		})
-		if isVisible, _ = qrcode.IsVisible(); isVisible {
+		if err != nil {
 
-			//获取元素图片路径
-			imgData, _ := qrcode.GetAttribute("src")
-
-			t.sendLog(fmt.Sprintf("获取到二维码，正在发送：%s", imgData))
-
-			//等待元素消失
-			_ = qrcode.WaitFor(playwright.LocatorWaitForOptions{
-				State: playwright.WaitForSelectorStateDetached,
-			})
-
-			t.sendLog("扫码完成，正在登录")
-
-		} else {
-			loginBtn := page.Locator("//div[text()='一键登录']")
-			if visible, _ := loginBtn.IsVisible(); visible {
-				_ = loginBtn.Click()
-				t.sendLog("使用上次登录信息进行登录")
-			} else {
-				t.sendLog("没有找到上次登录信息，请手动完成登录！")
-				time.Sleep(time.Second * 10)
-			}
+			return sendLog(500, "加载第一页失败：", err.Error())
 		}
 
-	} else {
-		log.Println("未查询到登录按钮")
+		videoContainer := page.Locator("#waterFallScrollContainer")
+		videoList := videoContainer.Locator("div")
+		count, err := videoList.Count()
+		if err != nil {
+			return sendLog(500, "获取视频数量失败：", err.Error())
+		}
+
+		//处理视频列表内容
+		tiktokVideoDetails(&start, &videoList, &page, &context)
+
+		//如果还需要爬取则下一页
+		if count >= spiderCount {
+			break
+		}
 	}
 
-	searchInput := page.Locator(`input[type="text"]`)
-	_ = searchInput.Click()
-	_ = searchInput.Fill("景怡苑")
-	//点击按钮后获取响应内容
-	response, err := page.ExpectResponse("https://www.douyin.com/aweme/v1/web/general/search/single/**",
-		func() error {
-			err = page.Locator(`//button[@*="searchbar-button"]`).Click()
-			if err != nil {
-				log.Println("点击搜索按钮失败", err.Error())
-			}
-			return nil
-		},
-	)
+	return services.R(500, "执行完成")
+}
+
+func tiktokVideoDetails(start *int, videoListPoint *playwright.Locator, pagePoint *playwright.Page, contextPoint *playwright.BrowserContext) services.Result {
+	page := *pagePoint
+	videoList := *videoListPoint
+
+	count, err := videoList.Count()
 	if err != nil {
-		t.sendLog("截取响应内容失败：", err)
-		return R(500, err.Error())
+		return sendLog(500, "获取视频列表失败", err.Error())
 	}
-	body, err := response.Body()
-	log.Println(string(body))
-	return R(200, "任务执行完毕")
+	for ; *start < count; *start++ {
+		child := videoList.Nth(*start)
+		html, err := child.InnerHTML()
+		if err != nil {
+			return sendLog(500, "获取innerHtml失败", err.Error())
+		}
+		if strings.Contains(html, "相关搜索") {
+			continue
+		}
+
+		err = child.Click()
+		if err != nil {
+			return sendLog(500, "点击视频元素失败", err.Error())
+		}
+		err = page.WaitForLoadState(playwright.PageWaitForLoadStateOptions{State: playwright.LoadStateDomcontentloaded})
+		if err != nil {
+			return sendLog(500, "等待页面加载失败", err.Error())
+		}
+
+		//暂停视频
+		go func() {
+			time.Sleep(time.Duration(rand.Intn(3)+5) * time.Second)
+			_ = page.Keyboard().Press("Space")
+		}()
+
+		//获取评论内容
+		response, err := page.ExpectResponse("https://www.douyin.com/aweme/v1/web/comment/list/*", func() error {
+			time.Sleep(time.Second * time.Duration(rand.Intn(2)+1))
+			return page.Keyboard().Press("x")
+		})
+		if err != nil {
+			return sendLog(500, "拦截评论响应失败", err.Error())
+		}
+
+		data, err := response.Body()
+		if err != nil {
+			return sendLog(500, "获取评论响应失败", err.Error())
+		}
+
+		//解析评论
+		var dataMap map[string]any
+		err = json.Unmarshal(data, &dataMap)
+		if err != nil {
+			return sendLog(500, "解析结构体失败")
+		}
+		//没有评论
+		if dataMap["comments"] == nil {
+			//点击返回
+			_ = page.Keyboard().Press("Esc")
+			continue
+		}
+
+		//处理评论
+		handleComments(dataMap, pagePoint, contextPoint)
+
+		//返回上个页面
+		_ = page.Keyboard().Press("Esc")
+	}
+
+	return sendLog(200, "操作成功")
+}
+
+func handleComments(dataMap map[string]any, pagePoint *playwright.Page, contextPoint *playwright.BrowserContext) services.Result {
+
+	page := *pagePoint
+	context := *contextPoint
+
+	//对评论进行分析
+	comments := dataMap["comments"].([]any)
+	for _, val := range comments {
+		time.Sleep(time.Duration(rand.Intn(3)+2) * time.Second)
+		comment := val.(map[string]any)
+		//跳过作者信息
+		if comment["label_text"] == "作者" {
+			continue
+		}
+
+		user := comment["user"].(map[string]any)
+
+		//点击用户昵称
+		err := page.Locator(fmt.Sprintf("//*[text()='%s']", user["nickname"])).Click()
+		//点击失败返回
+		if err != nil {
+			continue
+		}
+
+		//进入了新的标签页
+		time.Sleep(time.Duration(rand.Intn(3)+2) * time.Second)
+		pages := context.Pages()
+		var newPage playwright.Page
+		for _, p := range pages {
+			title, _ := p.Title()
+			if strings.Contains(title, user["nickname"].(string)) {
+				newPage = p
+				continue
+			}
+			log.Println(title)
+		}
+		if newPage == nil {
+			continue
+		}
+
+		title, _ := newPage.Title()
+		sendLog(200, "=========================\n当前页面标签：", title)
+
+		_ = newPage.WaitForLoadState(playwright.PageWaitForLoadStateOptions{
+			State: playwright.LoadStateLoad,
+		})
+
+		_, err = newPage.Evaluate("document.querySelectorAll('.semi-button')[2].click()")
+		if err != nil {
+			_ = newPage.Close()
+			log.Println("点击私信失败", err.Error())
+			continue
+		}
+		time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
+		sendInput := newPage.Locator("//div[@*='发送消息']")
+
+		//TODO 先固定发送打招呼内容
+		err = sendInput.Fill("最近还有在看房吗？我这边根据您的需求整理出了优惠的房源，我发您看看可以吗？")
+		time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
+		if err != nil {
+			log.Println("发送私信失败", err.Error())
+			_ = newPage.Close()
+			continue
+		}
+		err = sendInput.Press("Enter")
+		time.Sleep(time.Second * time.Duration(rand.Intn(2)+1))
+		if err != nil {
+			log.Println("发送enter失败", err.Error())
+			_ = newPage.Close()
+			continue
+		}
+		_ = newPage.Close()
+	}
+
+	return services.R(200, "处理完成")
+}
+
+func sendLog(state int, logArgs ...string) services.Result {
+	log.Println(strings.Join(logArgs, ""))
+	return services.R(state, strings.Join(logArgs, ""))
 }
