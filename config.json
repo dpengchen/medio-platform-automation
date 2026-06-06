@@ -1,1 +1,1 @@
-{"host":"rocc.uno","port":"3306","database":"media-platfrom-automation","username":"media-platfrom-automation","password":"Rf2RAftSyr4shmaM","connectionType":"mysql"}
+{"host":"rocc.uno","port":"3306","database":"media-platfrom-automation","username":"media-platfrom-automation","password":"Rf2RAftSyr4shmaM","connectionType":"mysql","endPointUrl":"ws://localhost:9222/devtools/browser/ae5bf955-3daf-4805-a0ad-3b416fe2259f"}

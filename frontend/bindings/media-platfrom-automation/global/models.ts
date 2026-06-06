@@ -12,6 +12,7 @@ export class DatabaseConfig {
     "username": string;
     "password": string;
     "connectionType": string;
+    "endPointUrl": string;
 
     /** Creates a new DatabaseConfig instance. */
     constructor($$source: Partial<DatabaseConfig> = {}) {
@@ -33,6 +34,9 @@ export class DatabaseConfig {
         if (!("connectionType" in $$source)) {
             this["connectionType"] = "";
         }
+        if (!("endPointUrl" in $$source)) {
+            this["endPointUrl"] = "";
+        }
 
         Object.assign(this, $$source);
     }
@@ -43,5 +47,98 @@ export class DatabaseConfig {
     static createFrom($$source: any = {}): DatabaseConfig {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new DatabaseConfig($$parsedSource as Partial<DatabaseConfig>);
+    }
+}
+
+export class VideoData {
+    "aweme_id": string;
+    "video_time": string;
+
+    /**
+     * statistics 字段
+     */
+    "comment_count": number;
+    "digg_count": number;
+    "download_count": number;
+    "play_count": number;
+    "share_count": number;
+    "forward_count": number;
+    "live_watch_count": number;
+    "collect_count": number;
+
+    /**
+     * share_info 字段
+     */
+    "share_url": string;
+    "share_desc": string;
+    "share_title": string;
+    "share_link_desc": string;
+    "share_quote": string;
+    "share_desc_info": string;
+    "tagId": number;
+
+    /** Creates a new VideoData instance. */
+    constructor($$source: Partial<VideoData> = {}) {
+        if (!("aweme_id" in $$source)) {
+            this["aweme_id"] = "";
+        }
+        if (!("video_time" in $$source)) {
+            this["video_time"] = "";
+        }
+        if (!("comment_count" in $$source)) {
+            this["comment_count"] = 0;
+        }
+        if (!("digg_count" in $$source)) {
+            this["digg_count"] = 0;
+        }
+        if (!("download_count" in $$source)) {
+            this["download_count"] = 0;
+        }
+        if (!("play_count" in $$source)) {
+            this["play_count"] = 0;
+        }
+        if (!("share_count" in $$source)) {
+            this["share_count"] = 0;
+        }
+        if (!("forward_count" in $$source)) {
+            this["forward_count"] = 0;
+        }
+        if (!("live_watch_count" in $$source)) {
+            this["live_watch_count"] = 0;
+        }
+        if (!("collect_count" in $$source)) {
+            this["collect_count"] = 0;
+        }
+        if (!("share_url" in $$source)) {
+            this["share_url"] = "";
+        }
+        if (!("share_desc" in $$source)) {
+            this["share_desc"] = "";
+        }
+        if (!("share_title" in $$source)) {
+            this["share_title"] = "";
+        }
+        if (!("share_link_desc" in $$source)) {
+            this["share_link_desc"] = "";
+        }
+        if (!("share_quote" in $$source)) {
+            this["share_quote"] = "";
+        }
+        if (!("share_desc_info" in $$source)) {
+            this["share_desc_info"] = "";
+        }
+        if (!("tagId" in $$source)) {
+            this["tagId"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new VideoData instance from a string or object.
+     */
+    static createFrom($$source: any = {}): VideoData {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new VideoData($$parsedSource as Partial<VideoData>);
     }
 }

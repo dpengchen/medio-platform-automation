@@ -49,7 +49,7 @@ func main() {
 		Name:        "media-platfrom-automation",
 		Description: "A demo of using raw HTML & CSS",
 		Services: []application.Service{
-			application.NewService(&services.HomeService{}),
+			application.NewService(&services.CoreService{}),
 			application.NewService(&settingsService),
 		},
 		Assets: application.AssetOptions{

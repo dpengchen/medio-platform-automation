@@ -11,7 +11,8 @@ import {
   ElAlert,
   ElMessage,
   ElDivider,
-  ElIcon
+  ElIcon,
+  ElText
 } from 'element-plus'
 import {
   Setting,
@@ -26,6 +27,7 @@ import {
 import {DatabaseConfig} from '../../bindings/media-platfrom-automation/global'
 
 const form = ref<DatabaseConfig>({
+  endPointUrl: '',
   host: 'localhost',
   port: '3306',
   database: '',
@@ -55,7 +57,8 @@ const rules = {
   database: [{required: true, message: '请输入数据库名称', trigger: 'blur'}],
   username: [{required: true, message: '请输入用户名', trigger: 'blur'}],
   password: [{required: true, message: '请输入密码', trigger: 'blur'}],
-  connectionType: [{required: true, message: '请选择数据库类型', trigger: 'change'}]
+  connectionType: [{required: true, message: '请选择数据库类型', trigger: 'change'}],
+  endPointUrl: [{required: true, message: '代理浏览器url不能为空', trigger: 'blur'}],
 }
 
 const handleSubmit = async () => {
@@ -91,7 +94,7 @@ const handleTestConnection = async () => {
 
     isLoading.value = true
 
-    TestConnection(form.value).then(value => {
+    TestConnection().then(value => {
       if (value.code == 200) {
         ElMessage.success(value.data)
       } else {
@@ -101,6 +104,10 @@ const handleTestConnection = async () => {
       isLoading.value = false
     })
   })
+}
+
+const copyCommand =async()=>{
+  await navigator.clipboard.writeText(`chrome.exe --remote-debugging-port=9222 --user-data-dir="目录"`)
 }
 
 onMounted(() => {
@@ -155,6 +162,11 @@ onMounted(() => {
         <ElFormItem label="密码" prop="password">
           <ElInput v-model="form.password" type="password" placeholder="请输入密码" :disabled="isLoading"/>
         </ElFormItem>
+
+        <ElFormItem label="endPointUrl" prop="endPointUrl">
+          <ElInput v-model="form.endPointUrl" placeholder="代理浏览器地址"/>
+        </ElFormItem>
+        <ElText @click="copyCommand">chrome.exe --remote-debugging-port=9222 --user-data-dir="目录"</ElText>
 
         <ElDivider/>
 

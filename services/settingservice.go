@@ -41,7 +41,7 @@ func (s *SettingsService) SetSettings(settings global.DatabaseConfig) Result {
 }
 
 // TestConnection 测试数据库连接
-func (s *SettingsService) TestConnection(settings global.DatabaseConfig) Result {
+func (s *SettingsService) TestConnection() Result {
 	err := global.ConnectionDB()
 	if err != nil {
 		return R(500, err.Error())

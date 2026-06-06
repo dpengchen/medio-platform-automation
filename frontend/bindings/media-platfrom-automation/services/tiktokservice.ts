@@ -7,7 +7,20 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as global$0 from "../global/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * GetVideoRecords 获取视频记录列表
+ */
+export function GetVideoRecords(): $CancellablePromise<global$0.VideoData[]> {
+    return $Call.ByID(2978587180).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
 
 /**
  * SearchBigVGetCustomer 搜索大V获取客户
@@ -21,9 +34,11 @@ export function SearchBigVGetCustomer(form: $models.SearchForm): $CancellablePro
  */
 export function SearchKeywordGetCustomer(form: $models.SearchForm): $CancellablePromise<$models.Result> {
     return $Call.ByID(4280042532, form).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.Result.createFrom;
+const $$createType0 = global$0.VideoData.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $models.Result.createFrom;

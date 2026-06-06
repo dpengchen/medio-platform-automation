@@ -34,8 +34,8 @@ export function SetSettings(settings: global$0.DatabaseConfig): $CancellableProm
 /**
  * TestConnection 测试数据库连接
  */
-export function TestConnection(settings: global$0.DatabaseConfig): $CancellablePromise<$models.Result> {
-    return $Call.ByID(2875569098, settings).then(($result: any) => {
+export function TestConnection(): $CancellablePromise<$models.Result> {
+    return $Call.ByID(2875569098).then(($result: any) => {
         return $$createType1($result);
     });
 }

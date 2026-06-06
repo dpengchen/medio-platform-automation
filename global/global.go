@@ -2,6 +2,7 @@ package global
 
 import (
 	"fmt"
+
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
@@ -15,6 +16,7 @@ type DatabaseConfig struct {
 	Username       string `json:"username"`
 	Password       string `json:"password"`
 	ConnectionType string `json:"connectionType"`
+	EndPointUrl    string `json:"endPointUrl"`
 }
 
 var Config DatabaseConfig
@@ -36,5 +38,7 @@ func ConnectionDB() error {
 		return err
 	}
 	Db = db
+
+	_ = db.AutoMigrate(&VideoData{}, &Tag{})
 	return nil
 }

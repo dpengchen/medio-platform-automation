@@ -1,0 +1,32 @@
+搜索的uri
+https://www.douyin.com/aweme/v1/web/general/search/single
+得到的json数组中
+[{
+    "statistics": {
+      "comment_count": 82,
+      "digg_count": 1784,
+      "download_count": 17,
+      "play_count": 0,
+      "share_count": 540,
+      "forward_count": 0,
+      "live_watch_count": 0,
+      "collect_count": 1589
+    },
+    "share_info": {
+      "share_url": "https://www.iesdouyin.com/share/video/7555771855081164074/?region=CN\u0026mid=7555771811196046132\u0026u_code=23mk49m70kak\u0026did=MS4wLjABAAAAAnr1zZnnHq5OgT5tEsg31EQLfMnjl8XSqObIMpzlPkEn0sCqcPZPBdmfq_j7wmtX\u0026iid=MS4wLjABAAAANwkJuWIRFOzg5uCpDRpMj4OX-QryoDgn-yYlXQnRwQQ\u0026with_sec_did=1\u0026video_share_track_ver=\u0026titleType=title\u0026share_sign=qUnmwq_v._xea6Ojw0KOpvnENrETqKU6yqP3CdgpVSY-\u0026share_version=190600\u0026ts=1780319344\u0026from_aid=6383\u0026from_ssr=1\u0026share_track_info=%7B%22link_description_type%22%3A%22%22%7D",
+      "share_desc": "在抖音，记录美好生活",
+      "share_title": "没有业委会，业主直选物业的法治样本：自治之光照亮未来！ #知识分享 #社会百态 #物业",
+      "share_link_desc": "2.87 Jvf:/ 10/30 :6pm u@S.lp 没有业委会，业主直选物业的法治样本：自治之光照亮未来！ # 知识分享 # 社会百态 # 物业  %s 复制此链接，打开Dou音搜索，直接观看视频！",
+      "share_quote": "",
+      "share_desc_info": "#在抖音，记录美好生活#没有业委会，业主直选物业的法治样本：自治之光照亮未来！ #知识分享 #社会百态 #物业"
+    },
+},
+...]
+anweme->statistics->comment_count：评论个数
+anweme->statistics->digg_count：点赞个数
+anweme->statistics->download_count：下载个数
+anweme->statistics->share_count：分享个数
+anweme->statistics->collect_count：收藏个数
+
+
+share_info是分享信息，注意 share_url 一定要把? 后面的内容去掉否则暴露分享人

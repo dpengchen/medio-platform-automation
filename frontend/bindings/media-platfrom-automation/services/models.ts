@@ -31,23 +31,23 @@ export class Result {
 }
 
 export class SearchForm {
-    "mode": boolean;
     "keywords": string;
-    "videoStartTime": string;
+    "sortBy": SortType;
+    "spiderNumber": number;
     "commentStartTime": string;
     "replyPrompt": string;
     "aiReply": boolean;
 
     /** Creates a new SearchForm instance. */
     constructor($$source: Partial<SearchForm> = {}) {
-        if (!("mode" in $$source)) {
-            this["mode"] = false;
-        }
         if (!("keywords" in $$source)) {
             this["keywords"] = "";
         }
-        if (!("videoStartTime" in $$source)) {
-            this["videoStartTime"] = "";
+        if (!("sortBy" in $$source)) {
+            this["sortBy"] = SortType.$zero;
+        }
+        if (!("spiderNumber" in $$source)) {
+            this["spiderNumber"] = 0;
         }
         if (!("commentStartTime" in $$source)) {
             this["commentStartTime"] = "";
@@ -70,3 +70,14 @@ export class SearchForm {
         return new SearchForm($$parsedSource as Partial<SearchForm>);
     }
 }
+
+export enum SortType {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = 0,
+
+    Normal = 0,
+    Time = 1,
+    Digg = 2,
+};
