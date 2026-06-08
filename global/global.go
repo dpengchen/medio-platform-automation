@@ -60,7 +60,7 @@ func ConnectionDB() error {
 	}
 	Db = db
 
-	_ = db.AutoMigrate(&VideoData{}, &Tag{})
+	_ = db.AutoMigrate(&CommentData{})
 	return nil
 }
 

@@ -130,10 +130,8 @@ func (t *TikTokService) tiktokVideoDetails(start *int, videoListPoint *playwrigh
 		}
 
 		//暂停视频
-		go func() {
-			time.Sleep(time.Duration(rand.Intn(3)+5) * time.Second)
-			_ = page.Keyboard().Press("Space")
-		}()
+		time.Sleep(time.Duration(rand.Intn(3)+5) * time.Second)
+		_ = page.Keyboard().Press("Space")
 
 		//获取评论内容
 		response, err := page.ExpectResponse("https://www.douyin.com/aweme/v1/web/comment/list/*", func() error {
@@ -144,29 +142,49 @@ func (t *TikTokService) tiktokVideoDetails(start *int, videoListPoint *playwrigh
 			return t.sendLog(500, "拦截评论响应失败", err.Error())
 		}
 
-		data, err := response.Body()
-		if err != nil {
-			return t.sendLog(500, "获取评论响应失败", err.Error())
-		}
+		for {
 
-		//解析评论
-		var dataMap map[string]any
-		err = json.Unmarshal(data, &dataMap)
-		if err != nil {
-			return t.sendLog(500, "解析结构体失败")
-		}
-		//没有评论
-		if dataMap["comments"] == nil {
-			t.sendLog(500, "视频没有评论")
-			//点击返回
-			_ = page.Keyboard().Press("Escape")
-			continue
-		}
+			//读取内容
+			data, err := response.Body()
+			if err != nil {
+				return t.sendLog(500, "获取评论响应失败", err.Error())
+			}
 
-		//处理评论
-		t.handleComments(dataMap, pagePoint, contextPoint, form, videoTitle)
+			//解析评论
+			var dataMap map[string]any
+			err = json.Unmarshal(data, &dataMap)
+			if err != nil {
+				return t.sendLog(500, "解析结构体失败")
+			}
+			//没有评论
+			if dataMap["comments"] == nil {
+				t.sendLog(500, "视频没有评论")
+				//点击返回
+				break
+			} else {
+				//处理评论
+				t.handleComments(dataMap, pagePoint, contextPoint, form, videoTitle)
+			}
 
+			//出现了没有更多评论
+			exists, err := page.Locator("//*[text()='暂时没有更多评论']").Count()
+			if err == nil && exists != 0 {
+				break
+			}
+
+			response, err = page.ExpectResponse("https://www.douyin.com/aweme/v1/web/comment/list/*", func() error {
+				time.Sleep(time.Second * time.Duration(rand.Intn(2)+1))
+				//移动到最底部加载最新的评论
+				_, err = page.Evaluate("document.querySelector('.comment-mainContent').scrollTo(0,document.querySelector('.comment-mainContent').scrollHeight)")
+				return err
+			})
+			if err != nil {
+				return t.sendLog(500, "拦截评论响应失败", err.Error())
+			}
+
+		}
 		//返回上个页面
+		time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
 		_ = page.Keyboard().Press("Escape")
 	}
 
@@ -180,9 +198,10 @@ func (t *TikTokService) handleComments(dataMap map[string]any, pagePoint *playwr
 
 	//对评论进行分析
 	comments := dataMap["comments"].([]any)
+	t.sendLog(200, "当前处理评论个数", fmt.Sprint(len(comments)))
 
 	unixMills := time.Now().AddDate(0, 0, -form.CommentStartTime).Unix()
-	var list []any = make([]any, 0)
+	var list = make([]any, 0)
 	var textList []map[string]any
 	for _, val := range comments {
 		comment := val.(map[string]any)
@@ -191,27 +210,57 @@ func (t *TikTokService) handleComments(dataMap map[string]any, pagePoint *playwr
 
 		//发布日期小于约定时间内跳过
 		if createTime < unixMills {
+			log.Println(comment["text"].(string))
+			continue
+		}
+		//不要作者的信息
+		if comment["label_text"] == "作者" {
+			continue
+		}
+		commentData := global.CommentData{
+			SearchKeyword: form.Keywords,
+			AwemeId:       comment["aweme_id"].(string),
+			Cid:           comment["cid"].(string),
+			Uid:           comment["user"].(map[string]any)["uid"].(string),
+			SecUid:        comment["user"].(map[string]any)["sec_uid"].(string),
+			ShortId:       comment["user"].(map[string]any)["short_id"].(string),
+			Nickname:      comment["user"].(map[string]any)["nickname"].(string),
+			Text:          comment["text"].(string),
+			CreateTime:    comment["create_time"].(float64),
+		}
+
+		//查询数据库中是否有记录
+		var count int64
+		//并且有处理过
+		global.Db.Model(&global.CommentData{}).Where("aweme_id = ? and cid = ? and handle_time != 0", commentData.AwemeId, commentData.Cid).Count(&count)
+
+		//之前评论发送过信息，处理过
+		if count > 0 {
 			continue
 		}
 
-		//满足条件的放到list中
-		list = append(list, comment)
+		//保存
+		_ = global.Db.Save(&commentData).Error
+
 		textList = append(textList, map[string]any{
 			"index": len(list),
 			"text":  comment["text"].(string),
 		})
+		//满足条件的放到list中
+		list = append(list, comment)
 	}
 	if len(textList) == 0 {
 		return t.sendLog(200, "没有符合的评论内容")
 	}
 	textListByte, _ := json.Marshal(textList)
+	t.sendLog(200, "发送AI数据", string(textListByte))
 
 	//AI处理判断那些评论可以进行回复
 	res, err := global.OpenAiClient.Chat.Completions.New(context.Background(), openai.ChatCompletionNewParams{
 		Model: global.Config.Model,
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage(fmt.Sprintf(`你是一个客户，你需要查看一个json数组评论，更具用户提供的标题以及数据中的内容来判断哪条信息是需要回复的以及回复的内容，%s，然后返回索引和回复内容，例如返回：[{"index":1,"replayText":"我看您还在看房，我这里还有几套很优质的房源我分享给您看看如何"}]；如果没有就返回空数组，例如：[]`, form.ReplyPrompt)),
-			openai.UserMessage(fmt.Sprintf("标题内容为：%s。以下是评论数组：%s", videoTitle, string(textListByte))),
+			openai.SystemMessage(`你是一个抖音寻客客服，你需要查看一个json数组评论，更具用户提供的视频标题以及数据中的内容来判断哪条信息是需要回复，只要出现了表示感兴趣有提问就需要回复，注意这里视频标题和评论内容都是在别人的媒体视频得来的；所以回复的内容要能吸引别人回复想要进行了解，可以根据用户提供的产品内容结合评论的内容进行回答吸引，但是记住不要编造提供产品不存在的内容，是首次与客户的第一条信息；然后返回索引和回复内容，例如返回：[{"index":1,"replayText":"回复内容填在这里"}]；如果没有就返回空数组，例如：[]。直接返回json！`),
+			openai.UserMessage(fmt.Sprintf("# 产品：\n%s \n\n # 视频标题内容：\n%s。\n\n# 评论数组：\n%s", form.ReplyPrompt, videoTitle, string(textListByte))),
 		},
 	})
 	if err != nil {
@@ -268,31 +317,49 @@ func (t *TikTokService) handleComments(dataMap map[string]any, pagePoint *playwr
 			State: playwright.LoadStateLoad,
 		})
 
-		_, err = newPage.Evaluate("document.querySelectorAll('.semi-button')[2].click()")
+		//点击私信
+		time.Sleep(time.Duration(rand.Intn(3)+3) * time.Second)
+		_, err = newPage.Evaluate(`document.querySelectorAll("button.semi-button.semi-button-secondary")[1].click()`)
 		if err != nil {
 			_ = newPage.Close()
-			log.Println("点击私信失败", err.Error())
+			t.sendLog(500, "点击私信失败", err.Error())
 			continue
 		}
 		time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
-		sendInput := newPage.Locator("//div[@*='发送消息']")
+		sendInput := newPage.Locator(".messageEditorinputArea")
 
-		//TODO 先固定发送打招呼内容
-		//不进行AI回复
+		//发送AI信息
 		err = sendInput.Fill(replayText)
 		time.Sleep(time.Second * time.Duration(rand.Intn(3)+1))
 		if err != nil {
-			log.Println("发送私信失败", err.Error())
+			t.sendLog(500, "发送私信失败", err.Error())
 			_ = newPage.Close()
 			continue
 		}
+		//回车确认
 		err = sendInput.Press("Enter")
 		time.Sleep(time.Second * time.Duration(rand.Intn(2)+1))
 		if err != nil {
-			log.Println("发送enter失败", err.Error())
+			t.sendLog(500, "发送enter失败", err.Error())
 			_ = newPage.Close()
 			continue
 		}
+
+		//修改内容
+		err = global.Db.Model(&global.CommentData{
+			AwemeId: comment["aweme_id"].(string),
+			Cid:     comment["cid"].(string),
+		}).UpdateColumns(map[string]interface{}{
+			"reply_text":  replayText,
+			"handle_time": float64(time.Now().Unix()),
+		}).Error
+
+		if err != nil {
+			t.sendLog(500, "修改数据库记录失败！", err.Error())
+		}
+
+		//抖音发言要留有足够的停留时间
+		time.Sleep(time.Second * time.Duration(rand.Intn(10)+10))
 		_ = newPage.Close()
 	}
 
@@ -437,7 +504,7 @@ func handleResp(body []byte) int {
 		}
 
 		mergerData, _ := json.Marshal(merger)
-		var videoData global.VideoData
+		var videoData global.CommentData
 		_ = json.Unmarshal(mergerData, &videoData)
 
 		global.Db.Save(&videoData)
@@ -452,8 +519,8 @@ func (t *TikTokService) SearchBigVGetCustomer(form SearchForm) {
 }
 
 // GetVideoRecords 获取视频记录列表
-func (t *TikTokService) GetVideoRecords() []global.VideoData {
-	var list []global.VideoData
+func (t *TikTokService) GetVideoRecords() []global.CommentData {
+	var list []global.CommentData
 	global.Db.Find(&list)
 	return list
 }

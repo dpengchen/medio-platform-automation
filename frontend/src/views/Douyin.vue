@@ -4,10 +4,10 @@ import {Icon} from '@iconify/vue'
 import {
   FormRules, FormInstance, ElMessage,
 } from 'element-plus'
-import {ArrowDown, ArrowUp, DeleteFilled, Position, Share} from '@element-plus/icons-vue'
+import {ArrowDown, ArrowUp, DeleteFilled, Position, Share, UserFilled} from '@element-plus/icons-vue'
 import {Events} from '@wailsio/runtime'
 import {TikTokService, SearchForm} from '../../bindings/media-platfrom-automation/services/index'
-import {VideoData} from "../../bindings/media-platfrom-automation/global";
+import {CommentData} from "../../bindings/media-platfrom-automation/global";
 
 const visible = reactive({
   loginImageDialogVisible: false,
@@ -35,7 +35,7 @@ const form = reactive<SearchForm>({
   sortBy: 0,
   keywords: '',
   spiderNumber: 100,
-  commentStartTime: 0,
+  commentStartTime: 90,
   replyPrompt: '',
 })
 const formRef = ref<FormInstance | null>(null)
@@ -79,13 +79,18 @@ const executionTask = async (formEl: FormInstance | null) => {
   }
 }
 
-const copyVideoUrl = (row: VideoData) => {
+const copyVideoUrl = (row: CommentData) => {
   navigator.clipboard.writeText(`https://douyin.com/video/${row.aweme_id}`)
   ElMessage.success("拷贝成功")
 }
 
+const copyUserUrl=(row: CommentData)=>{
+  navigator.clipboard.writeText(`https://douyin.com/user/${row.aweme_id}`)
+  ElMessage.success("拷贝成功")
+}
+
 //获取列表
-const list = ref<VideoData[]>([])
+const list = ref<CommentData[]>([])
 const getList = () => {
   TikTokService.GetVideoRecords().then(res => {
     list.value = res
@@ -132,14 +137,7 @@ onMounted(() => {
                   <el-input placeholder="例如：贵阳买房、卖房" v-model="form.keywords"></el-input>
                 </el-form-item>
               </el-col>
-              <el-col :sm="12" :md="8">
-                <el-form-item label="归类标签" prop="sortBy">
-                  <el-select v-model.number="form.sortBy"
-                             placeholder="归类标签">
-                  </el-select>
 
-                </el-form-item>
-              </el-col>
               <el-col :sm="12" :md="8">
                 <el-form-item label="视频排序" prop="sortBy">
                   <el-select v-model.number="form.sortBy"
@@ -152,15 +150,6 @@ onMounted(() => {
                 </el-form-item>
               </el-col>
               <el-col :sm="12" :md="8">
-                <el-form-item label="爬虫个数" prop="spiderCount">
-                  <el-input-number v-model.number="form.spiderNumber"
-                                   placeholder="视频爬虫数量请填写整数"/>
-                </el-form-item>
-              </el-col>
-            </el-row>
-
-            <el-row>
-              <el-col :sm="12" :md="8">
                 <el-form-item label="评论发布时间" prop="commentStartTime">
                   <el-select v-model="form.commentStartTime" placeholder="评论发布的最早时间到目前时间">
                     <el-option :value="7" label="一周内"/>
@@ -171,6 +160,12 @@ onMounted(() => {
                     <el-option :value="180" label="半年内"/>
                     <el-option :value="365" label="一年内"/>
                   </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :sm="12" :md="8">
+                <el-form-item label="爬虫个数" prop="spiderCount">
+                  <el-input-number v-model.number="form.spiderNumber"
+                                   placeholder="视频爬虫数量请填写整数"/>
                 </el-form-item>
               </el-col>
             </el-row>
@@ -188,25 +183,35 @@ onMounted(() => {
 
     <el-card class="my-4">
       <el-table :data="list">
-        <el-table-column label="视频标题" prop="share_title" show-overflow-tooltip></el-table-column>
-        <el-table-column label="操作" prop="share_url" class="hover:underline" width="160">
+        <el-table-column label="视频ID" prop="aweme_id" show-overflow-tooltip></el-table-column>
+        <el-table-column label="操作" class="hover:underline" width="160">
           <template #default="scope">
             <el-button link @click="copyVideoUrl(scope.row)" style="min-width: 26px;margin:0px">
               <el-icon>
                 <Share/>
               </el-icon>
             </el-button>
-            <el-button type="danger" link @click="copyVideoUrl(scope.row)" style="min-width: 26px;margin:0px">
+            <el-button type="danger" link @click="copyUserUrl(scope.row)" style="min-width: 26px;margin:0px">
               <el-icon>
-                <DeleteFilled/>
+                <UserFilled/>
               </el-icon>
             </el-button>
           </template>
         </el-table-column>
-        <el-table-column label="点赞量" prop="digg_count" width="80" sortable></el-table-column>
-        <el-table-column label="评论量" prop="comment_count" width="80" sortable></el-table-column>
-        <el-table-column label="分享量" prop="share_count" width="80" sortable></el-table-column>
-        <el-table-column label="时间" prop="video_time" width="180" sortable></el-table-column>
+        <el-table-column label="用户名" prop="nickname" width="80" sortable></el-table-column>
+        <el-table-column label="评论" prop="text" width="80" sortable></el-table-column>
+        <el-table-column label="回复内容" prop="replayText" width="80" sortable></el-table-column>
+        <el-table-column label="评论时间" prop="createTime" width="180" sortable>
+          <template #default="scope">
+            {{new Date(scope.row.createTime)}}
+          </template>
+        </el-table-column>
+        <el-table-column label="处理时间" prop="createTime" width="180" sortable>
+          <template #default="scope">
+            {{new Date(scope.row.handleTime)}}
+          </template>
+        </el-table-column>
+
       </el-table>
     </el-card>
     <el-dialog title="扫码登录抖音" v-model="visible.loginImageDialogVisible">
