@@ -259,7 +259,7 @@ func (t *TikTokService) handleComments(dataMap map[string]any, pagePoint *playwr
 	res, err := global.OpenAiClient.Chat.Completions.New(context.Background(), openai.ChatCompletionNewParams{
 		Model: global.Config.Model,
 		Messages: []openai.ChatCompletionMessageParamUnion{
-			openai.SystemMessage(`你是一个抖音寻客客服，你需要查看一个json数组评论，更具用户提供的视频标题以及数据中的内容来判断哪条信息是需要回复，只要出现了表示感兴趣有提问就需要回复，注意这里视频标题和评论内容都是在别人的媒体视频得来的；所以回复的内容要能吸引别人回复想要进行了解，可以根据用户提供的产品内容结合评论的内容进行回答吸引，但是记住不要编造提供产品不存在的内容，是首次与客户的第一条信息；然后返回索引和回复内容，例如返回：[{"index":1,"replayText":"回复内容填在这里"}]；如果没有就返回空数组，例如：[]。直接返回json！`),
+			openai.SystemMessage(`你是一个抖音寻客客服，你需要查看一个json数组评论，更具用户提供的视频标题以及数据中的内容来判断哪条信息是需要回复，只要出现了表示感兴趣有提问就需要回复，注意这里视频标题和评论内容都是在别人的媒体视频得来的；所以回复的内容要能吸引别人回复想要进行了解，可以根据用户提供的产品内容结合评论的内容进行回答吸引，但是记住不要编造提供产品不存在的内容，是首次与客户的第一条信息用您好开头；然后返回索引和回复内容，例如返回：[{"index":1,"replayText":"回复内容填在这里"}]；如果没有就返回空数组，例如：[]。直接返回json！`),
 			openai.UserMessage(fmt.Sprintf("# 产品：\n%s \n\n # 视频标题内容：\n%s。\n\n# 评论数组：\n%s", form.ReplyPrompt, videoTitle, string(textListByte))),
 		},
 	})
